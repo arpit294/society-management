@@ -64,6 +64,9 @@
                 <input type="text" id="end_date" name="end_date" class="form-control" placeholder="Select Month"
                     required>
             </div>
+            <div class="col-12 mt-2">
+                <div id="month-selection-error" class="alert alert-danger py-2 px-3 mb-0 d-none" role="alert"></div>
+            </div>
         </div>
 
         <!-- Calculated Duration -->

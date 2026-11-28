@@ -13,6 +13,7 @@
         "laravel/framework": "^13.8",
         "laravel/tinker": "^3.0",
         "maatwebsite/excel": "4.x-dev",
+        "nwidart/laravel-modules": "^13.0",
         "spatie/laravel-permission": "^8.3",
         "yajra/laravel-datatables": "^13.0"
     },
@@ -29,7 +30,10 @@
         "psr-4": {
             "App\\": "app/",
             "Database\\Factories\\": "database/factories/",
-            "Database\\Seeders\\": "database/seeders/"
+            "Database\\Seeders\\": "database/seeders/",
+            "Modules\\Finance\\": "Modules/Finance/app/",
+            "Modules\\Finance\\Database\\Factories\\": "Modules/Finance/database/factories/",
+            "Modules\\Finance\\Database\\Seeders\\": "Modules/Finance/database/seeders/"
         }
     },
     "autoload-dev": {
@@ -88,7 +92,8 @@
         },
         "allow-plugins": {
             "pestphp/pest-plugin": true,
-            "php-http/discovery": true
+            "php-http/discovery": true,
+            "wikimedia/composer-merge-plugin": true
         }
     },
     "minimum-stability": "stable",
