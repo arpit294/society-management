@@ -1,0 +1,749 @@
+<html xmlns:o="urn:schemas-microsoft-com:office:office"
+      xmlns:w="urn:schemas-microsoft-com:office:word"
+      xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+<meta charset="utf-8">
+<title>SMP Developer Handover</title>
+<style>
+body { font-family: Calibri, Arial, sans-serif; font-size: 12pt; line-height: 1.45; color: #222; }
+h1 { font-size: 20pt; color: #1a365d; }
+h2 { font-size: 16pt; color: #2c5282; border-bottom: 1px solid #cbd5e0; padding-bottom: 4px; margin-top: 22px; }
+h3 { font-size: 13pt; color: #2d3748; }
+code { font-family: Consolas, monospace; background: #edf2f7; padding: 1px 4px; }
+pre { background: #f7fafc; padding: 10px; border: 1px solid #e2e8f0; white-space: pre-wrap; font-size: 10.5pt; }
+table { border-collapse: collapse; width: 100%; margin: 10px 0; }
+th, td { border: 1px solid #a0aec0; padding: 6px 8px; text-align: left; vertical-align: top; }
+th { background: #edf2f7; }
+blockquote { border-left: 4px solid #a0aec0; margin: 8px 0; padding: 4px 12px; color: #4a5568; }
+</style>
+</head>
+<body>
+<h1>Society Management Platform (SMP) — Developer Handover Guide</h1>
+<br>
+<p><strong>Project:</strong> Society Management Platform (<code>smp</code>)  </p>
+<p><strong>Stack:</strong> Laravel 13 · PHP 8.3 · MySQL · Blade + CoreUI · Spatie Permission · nwidart Modules  </p>
+<p><strong>Default branch:</strong> <code>main</code> (synced with <code>origin/main</code>)  </p>
+<p><strong>Document purpose:</strong> Reference for the developer taking over this project  </p>
+<p><strong>Last verified:</strong> 28 Nov 2026 — smoke tests passed; Finance create/API 500s fixed  </p>
+<br>
+<hr>
+<br>
+<h2>1. What this project is</h2>
+<br>
+<p>SMP is a web app for managing a residential society:</p>
+<br>
+<ul>
+<li>Blocks, flats, flat types, flat documents  </li>
+<li>Residents / owners and users  </li>
+<li>Maintenance billing &amp; payments (with penalties / prepaid logic)  </li>
+<li>Expenses &amp; expense categories  </li>
+<li>Complaints  </li>
+<li>Name-transfer bills (ownership transfer fees)  </li>
+<li>Reports (maintenance / expense / summary exports)  </li>
+<li>Settings, society config, DB backup, global import/export  </li>
+<li>Roles &amp; permissions (Spatie) managed from Settings  </li>
+</ul>
+<br>
+<p>Primary UI is <strong>server-rendered Blade</strong> with jQuery/AJAX, DataTables, toastr, SweetAlert2, Select2, Flatpickr.  </p>
+<p>Assets live mainly under <code>public/</code> (not a heavy Vite SPA for the admin UI).</p>
+<br>
+<hr>
+<br>
+<h2>2. Quick start (Laragon / local)</h2>
+<br>
+<h3>Requirements</h3>
+<br>
+<table>
+<tr>
+<th>Tool</th>
+<th>Version / note</th>
+</tr>
+<tr>
+<td>PHP</td>
+<td>^8.3</td>
+</tr>
+<tr>
+<td>Composer</td>
+<td>2.x</td>
+</tr>
+<tr>
+<td>MySQL</td>
+<td>Local (Laragon OK)</td>
+</tr>
+<tr>
+<td>Node.js / npm</td>
+<td>For optional Vite build</td>
+</tr>
+<tr>
+<td>Web server</td>
+<td>Laragon Apache/Nginx <strong>or</strong> <code>php artisan serve</code></td>
+</tr>
+</table>
+<br>
+<h3>Setup steps</h3>
+<br>
+<pre>
+cd c:\laragon\www\smp
+
+
+
+composer install
+
+copy .env.example .env   # if .env missing
+
+php artisan key:generate
+
+
+
+# Edit .env — point DB to local MySQL, e.g.:
+
+# DB_CONNECTION=mysql
+
+# DB_HOST=127.0.0.1
+
+# DB_PORT=3306
+
+# DB_DATABASE=smp
+
+# DB_USERNAME=root
+
+# DB_PASSWORD=&lt;your local password&gt;
+
+
+
+php artisan migrate
+
+php artisan db:seed          # runs CleanSocietySeeder (demo data)
+
+
+
+npm install
+
+npm run build                # optional if you use Vite assets
+
+
+
+php artisan serve            # http://127.0.0.1:8000
+
+# or use Laragon vhost for this folder
+
+</pre>
+<br>
+<h3>Useful commands</h3>
+<br>
+<pre>
+php artisan test             # PHPUnit (14 tests)
+
+composer run dev             # serve + queue + logs + vite (concurrently)
+
+php artisan permission:cache-reset   # after permission/role changes if cache stale
+
+php artisan config:clear
+
+php artisan route:list
+
+</pre>
+<br>
+<hr>
+<br>
+<h2>3. Login / demo accounts</h2>
+<br>
+<p>Seeded by <code>database/seeders/CleanSocietySeeder.php</code> (password for demo users: <strong><code>123456</code></strong>):</p>
+<br>
+<table>
+<tr>
+<th>Email</th>
+<th>Role</th>
+<th>Purpose</th>
+</tr>
+<tr>
+<td><code>admin@gmail.com</code></td>
+<td>Admin</td>
+<td>Full access</td>
+</tr>
+<tr>
+<td><code>secretary@gmail.com</code></td>
+<td>Secretary</td>
+<td>Society ops</td>
+</tr>
+<tr>
+<td><code>arpit@gmail.com</code> etc.</td>
+<td>Owner</td>
+<td>Resident / owner demos</td>
+</tr>
+</table>
+<br>
+<p>Also see <code>.env</code>:</p>
+<br>
+<ul>
+<li><code>ADMIN_EMAIL</code> / <code>ADMIN_PASSWORD</code> — used where admin bootstrap is configured  </li>
+</ul>
+<br>
+<blockquote><strong>Do not commit real production secrets.</strong> Keep production credentials out of git.</blockquote>
+<br>
+<hr>
+<br>
+<h2>4. Repository &amp; folder map</h2>
+<br>
+<pre>
+smp/
+
+├── app/
+
+│   ├── DataTables/          # Yajra DataTables classes
+
+│   ├── Exports/ · Imports/  # Excel import/export
+
+│   ├── Helpers/             # ActivityHelper, CurrencyHelper
+
+│   ├── Http/Controllers/    # Main feature controllers
+
+│   ├── Http/Requests/       # Form requests (validation)
+
+│   ├── Models/              # Eloquent models
+
+│   └── Providers/
+
+├── bootstrap/app.php        # Middleware aliases (Spatie permission/role)
+
+├── config/
+
+│   ├── permissions.php      # Permission list by module (source of truth for UI)
+
+│   ├── permission.php       # Spatie package config
+
+│   └── …
+
+├── database/
+
+│   ├── migrations/
+
+│   └── seeders/
+
+│       ├── DatabaseSeeder.php          → calls CleanSocietySeeder
+
+│       ├── CleanSocietySeeder.php      → demo society data
+
+│       ├── RolesAndPermissionsSeeder.php
+
+│       └── SettingSeeder.php
+
+├── Modules/
+
+│   └── Finance/             # nwidart module (scaffold / practice)
+
+├── modules_statuses.json    # Auth + Finance enabled
+
+├── public/
+
+│   ├── css/ · js/           # Main UI assets (script.js = large shared JS)
+
+│   └── vendors/             # CoreUI / Simplebar etc.
+
+├── resources/views/         # Blade templates
+
+├── routes/web.php           # All main app routes (permission-gated)
+
+└── docs/DEVELOPER_HANDOVER.md   # This file
+
+</pre>
+<br>
+<h3>Important front-end files</h3>
+<br>
+<table>
+<tr>
+<th>File</th>
+<th>Role</th>
+</tr>
+<tr>
+<td><code>resources/views/components/layout.blade.php</code></td>
+<td>Main layout (CSS/JS includes)</td>
+</tr>
+<tr>
+<td><code>resources/views/components/sidebar.blade.php</code></td>
+<td>Menu (permission-aware)</td>
+</tr>
+<tr>
+<td><code>public/js/script.js</code></td>
+<td>Shared CRUD AJAX, toastr, SweetAlert, maintenance month validation, roles UI helpers</td>
+</tr>
+<tr>
+<td><code>resources/views/settings/index.blade.php</code></td>
+<td>Settings hub + <strong>Role settings</strong> tab (<code>#role-settings</code>)</td>
+</tr>
+</table>
+<br>
+<hr>
+<br>
+<h2>5. Feature modules (functional map)</h2>
+<br>
+<p>All main routes are in <code>routes/web.php</code>, wrapped in <code>auth</code> + Spatie <code>permission:*</code>.</p>
+<br>
+<table>
+<tr>
+<th>Area</th>
+<th>Routes prefix</th>
+<th>Controller</th>
+<th>Permission gate (view)</th>
+</tr>
+<tr>
+<td>Dashboard</td>
+<td><code>/</code>, <code>/dashboard</code></td>
+<td><code>DashboardController</code></td>
+<td><code>dashboard_view</code></td>
+</tr>
+<tr>
+<td>Users</td>
+<td><code>/users</code></td>
+<td><code>UserController</code></td>
+<td><code>user_view</code></td>
+</tr>
+<tr>
+<td>Blocks</td>
+<td><code>/blocks</code></td>
+<td><code>BlockController</code></td>
+<td><code>block_view</code></td>
+</tr>
+<tr>
+<td>Flats</td>
+<td><code>/flats</code></td>
+<td><code>FlatController</code></td>
+<td><code>flat_view</code></td>
+</tr>
+<tr>
+<td>Flat types</td>
+<td><code>/flat-types</code></td>
+<td><code>FlatTypeController</code></td>
+<td><code>flat_type_view</code></td>
+</tr>
+<tr>
+<td>Flat documents</td>
+<td><code>/flat-documents</code></td>
+<td><code>FlatDocumentController</code></td>
+<td><code>flat_document_view</code></td>
+</tr>
+<tr>
+<td>Residents</td>
+<td><code>/residents</code></td>
+<td><code>ResidentController</code></td>
+<td><code>resident_view</code></td>
+</tr>
+<tr>
+<td>Complaints</td>
+<td><code>/complains</code></td>
+<td><code>ComplainController</code></td>
+<td><code>complain_view</code></td>
+</tr>
+<tr>
+<td>Expenses</td>
+<td><code>/expenses</code></td>
+<td><code>ExpenseController</code></td>
+<td><code>expense_view</code></td>
+</tr>
+<tr>
+<td>Expense categories</td>
+<td><code>/expense-categories</code></td>
+<td><code>ExpenseCategoryController</code></td>
+<td><code>expense_category_view</code></td>
+</tr>
+<tr>
+<td>Maintenance bills</td>
+<td><code>/maintenance-bills</code></td>
+<td><code>MaintenanceBillController</code></td>
+<td><code>maintenance_bill_view</code></td>
+</tr>
+<tr>
+<td>Name transfer bills</td>
+<td><code>/name-transfer-bills</code></td>
+<td><code>NameTransferBillController</code></td>
+<td><code>name_transfer_bill_view</code></td>
+</tr>
+<tr>
+<td>Reports</td>
+<td><code>/reports/maintenance</code></td>
+<td><code>ReportController</code></td>
+<td><code>setting_view</code></td>
+</tr>
+<tr>
+<td>Settings</td>
+<td><code>/settings</code></td>
+<td><code>SettingController</code></td>
+<td><code>setting_view</code></td>
+</tr>
+<tr>
+<td>Roles CRUD</td>
+<td><code>/roles</code> (store/edit/update/destroy)</td>
+<td><code>RoleAndPermissionController</code></td>
+<td><code>setting_edit</code></td>
+</tr>
+<tr>
+<td>Finance (module)</td>
+<td><code>/finances</code></td>
+<td><code>Modules\Finance\…\FinanceController</code></td>
+<td><code>auth</code> + <code>verified</code></td>
+</tr>
+</table>
+<br>
+<h3>Helper AJAX endpoints (residents permission)</h3>
+<br>
+<ul>
+<li><code>GET /api/flats-by-block/{block_id}</code>  </li>
+<li><code>GET /api/flat-owner/{flat_id}</code>  </li>
+<li><code>GET /api/flat-users/{flat_id}</code>  </li>
+</ul>
+<br>
+<h3>Flat ownership transfer</h3>
+<br>
+<ul>
+<li><code>GET/POST /flats/{flat}/transfer</code> — transfer flow  </li>
+<li><code>POST /flats/{flat}/pay-pending-dues</code> — clear dues as part of transfer  </li>
+</ul>
+<br>
+<hr>
+<br>
+<h2>6. Auth, roles &amp; permissions</h2>
+<br>
+<h3>Packages / middleware</h3>
+<br>
+<ul>
+<li><strong>Spatie Laravel Permission</strong> (<code>spatie/laravel-permission</code>)  </li>
+<li>Aliases in <code>bootstrap/app.php</code>: <code>role</code>, <code>permission</code>, <code>role_or_permission</code>  </li>
+<li>Route groups use <code>middleware(&#039;permission:…&#039;)</code>  </li>
+</ul>
+<br>
+<h3>Where permissions are defined</h3>
+<br>
+<p>1. <strong><code>config/permissions.php</code></strong> — modules → permission names (used by settings UI / <code>Setting::allPermissions()</code>)  </p>
+<p>2. <strong><code>RolesAndPermissionsSeeder</code></strong> — seeds DB permissions + assigns Admin/Secretary/etc.  </p>
+<br>
+<h3>Roles UI (important)</h3>
+<br>
+<ul>
+<li>Roles are managed inside <strong>Settings → Role settings</strong> (<code>/settings#role-settings</code>), not a standalone roles index.  </li>
+<li><strong>Create role:</strong> name only → then select role and assign permissions.  </li>
+<li><strong>Update:</strong> <code>RoleAndPermissionController@update</code> uses <code>$role-&gt;syncPermissions(...)</code>.  </li>
+<li>Feedback: <strong>toastr</strong> for success/error; <strong>SweetAlert2</strong> for delete confirm.  </li>
+<li>Requires <code>setting_edit</code> permission.  </li>
+</ul>
+<br>
+<h3>Adding a new permission (checklist)</h3>
+<br>
+<p>1. Add name under the right module in <code>config/permissions.php</code>  </p>
+<p>2. Add / update seeder (or create permission in DB)  </p>
+<p>3. Protect routes with <code>permission:your_permission</code>  </p>
+<p>4. Hide/show sidebar / buttons with <code>@can</code> / <code>$user-&gt;can(...)</code>  </p>
+<p>5. Assign permission to roles via Settings UI or seeder  </p>
+<p>6. Run <code>php artisan permission:cache-reset</code> if needed  </p>
+<br>
+<hr>
+<br>
+<h2>7. Key business flows</h2>
+<br>
+<h3>Maintenance payments</h3>
+<br>
+<ul>
+<li>List / create / details / invoice PDF / status update / delete  </li>
+<li>Create form: <code>resources/views/maintenance_bills/create.blade.php</code>  </li>
+<li>Client validation: <code>validatePaymentMonthSelection</code> in <code>public/js/script.js</code>  </li>
+</ul>
+<p>  - Uses <code>nextBilledDates</code> from the server  </p>
+<p>  - Shows <strong>immediate</strong> error (toastr + inline) when selecting an already-paid month (not only on submit)  </p>
+<ul>
+<li>Penalty settings come from Settings / bill create data attributes  </li>
+</ul>
+<br>
+<h3>Name transfer</h3>
+<br>
+<ul>
+<li>Bills listed under Name Transfer Bills  </li>
+<li>Approve / update status / delete endpoints on <code>NameTransferBillController</code>  </li>
+<li>Linked with flat transfer workflow  </li>
+</ul>
+<br>
+<h3>Settings &amp; backups</h3>
+<br>
+<ul>
+<li>Society settings key/value (<code>Setting</code> model, cached forever as <code>global_settings</code>)  </li>
+<li>After saving settings, cache is cleared via <code>Setting::clearCache()</code>  </li>
+<li>Database backup download  </li>
+<li>Global / master Excel import–export (<code>GlobalImportExportController</code>)  </li>
+<li>Property types CRUD from settings  </li>
+</ul>
+<br>
+<h3>Residents import/export</h3>
+<br>
+<ul>
+<li>Template download, preview, process import  </li>
+<li>Export endpoint on residents  </li>
+</ul>
+<br>
+<hr>
+<br>
+<h2>8. Finance module (<code>Modules/Finance</code>)</h2>
+<br>
+<p>Practice / scaffold module via <strong>nwidart/laravel-modules</strong>.</p>
+<br>
+<table>
+<tr>
+<th>Item</th>
+<th>Status</th>
+</tr>
+<tr>
+<td>Module enabled</td>
+<td><code>modules_statuses.json</code> → <code>&quot;Finance&quot;: true</code></td>
+</tr>
+<tr>
+<td>Web resource</td>
+<td><code>/finances</code> (index/create/show/edit views exist)</td>
+</tr>
+<tr>
+<td>API</td>
+<td><code>/api/v1/finances</code> under module <code>routes/api.php</code></td>
+</tr>
+<tr>
+<td>API auth</td>
+<td><code>auth:web</code> (<strong>not</strong> Sanctum — Sanctum is <strong>not</strong> installed)</td>
+</tr>
+<tr>
+<td>Business logic</td>
+<td><strong>Not implemented</strong> — controller methods are stubs; store/update/destroy empty</td>
+</tr>
+<tr>
+<td>Views</td>
+<td>Scaffold pages only (“Hello World” style)</td>
+</tr>
+</table>
+<br>
+<p><strong>Recent fix (handover):</strong> missing <code>create</code>/<code>show</code>/<code>edit</code> views caused 500; Sanctum middleware caused <code>Auth guard [sanctum] is not defined</code>. Both resolved so pages/API no longer crash.</p>
+<br>
+<p><strong>Next developer:</strong> either build real Finance features here, or disable the module in <code>modules_statuses.json</code> if unused.</p>
+<br>
+<p>Autoload for Finance is registered in root <code>composer.json</code> (<code>Modules\\Finance\\</code>).</p>
+<br>
+<hr>
+<br>
+<h2>9. Models (domain)</h2>
+<br>
+<table>
+<tr>
+<th>Model</th>
+<th>Responsibility</th>
+</tr>
+<tr>
+<td><code>User</code></td>
+<td>Auth user; Spatie roles</td>
+</tr>
+<tr>
+<td><code>Block</code></td>
+<td>Building / wing</td>
+</tr>
+<tr>
+<td><code>Flat</code></td>
+<td>Unit; ownership / transfer</td>
+</tr>
+<tr>
+<td><code>FlatType</code></td>
+<td>Unit category / rates context</td>
+</tr>
+<tr>
+<td><code>FlatDocument</code></td>
+<td>Uploaded docs per flat</td>
+</tr>
+<tr>
+<td><code>Resident</code></td>
+<td>Resident linkage to flat/user</td>
+</tr>
+<tr>
+<td><code>Maintenance</code> / <code>MaintenanceBill</code> / <code>PrepaidMaintenance</code></td>
+<td>Billing &amp; payments</td>
+</tr>
+<tr>
+<td><code>Expense</code> / <code>ExpenseCategory</code></td>
+<td>Society expenses</td>
+</tr>
+<tr>
+<td><code>Complain</code></td>
+<td>Complaints</td>
+</tr>
+<tr>
+<td><code>NameTransferBill</code></td>
+<td>Transfer fee bills</td>
+</tr>
+<tr>
+<td><code>Setting</code></td>
+<td>Key/value society config + cache</td>
+</tr>
+<tr>
+<td><code>PropertyType</code></td>
+<td>Property type master</td>
+</tr>
+</table>
+<br>
+<hr>
+<br>
+<h2>10. UI / UX conventions</h2>
+<br>
+<ul>
+<li>Layout: CoreUI-based admin shell  </li>
+<li>Lists: often <strong>Yajra DataTables</strong> + action Blade partials (<code>*/action.blade.php</code>)  </li>
+<li>Create/edit: mix of full pages and AJAX modals (users especially)  </li>
+<li>Notifications: <strong>toastr</strong> (success/error)  </li>
+<li>Destructive confirm: <strong>SweetAlert2</strong>  </li>
+<li>Dates: <strong>Flatpickr</strong>  </li>
+<li>Selects: <strong>Select2</strong>  </li>
+<li>Uploads: Dropify where used  </li>
+</ul>
+<br>
+<p>When changing list/CRUD behaviour, check both the controller <strong>and</strong> <code>public/js/script.js</code>.</p>
+<br>
+<hr>
+<br>
+<h2>11. Database &amp; seeders</h2>
+<br>
+<ul>
+<li>Local DB name commonly: <strong><code>smp</code></strong> (MySQL)  </li>
+<li>Migrations: ~35 (run <code>php artisan migrate:status</code>)  </li>
+<li><code>php artisan db:seed</code> → <strong><code>CleanSocietySeeder</code></strong>  </li>
+</ul>
+<p>  - Truncates core society tables then reseeds demo users/blocks/flats/residents  </p>
+<p>  - <strong>Destructive on those tables</strong> — do not run on production casually  </p>
+<br>
+<p>Seed order inside CleanSociety:</p>
+<br>
+<p>1. <code>SettingSeeder</code>  </p>
+<p>2. <code>RolesAndPermissionsSeeder</code>  </p>
+<p>3. Demo users / blocks / flats / residents / sample bills  </p>
+<br>
+<hr>
+<br>
+<h2>12. Testing &amp; health (as of handover)</h2>
+<br>
+<table>
+<tr>
+<th>Check</th>
+<th>Result</th>
+</tr>
+<tr>
+<td>PHPUnit (<code>php artisan test</code>)</td>
+<td>14 passed</td>
+</tr>
+<tr>
+<td>App smoke (auth pages, CRUD shells, Finance, DB)</td>
+<td>All critical routes load without 500</td>
+</tr>
+<tr>
+<td>Finance create / show / edit / API</td>
+<td>Fixed (no longer 500)</td>
+</tr>
+</table>
+<br>
+<p>Suggested smoke after deploy:</p>
+<br>
+<p>1. Login as Admin  </p>
+<p>2. Open Dashboard, Users, Flats, Residents, Maintenance create, Settings → Roles  </p>
+<p>3. Hit <code>/finances</code> and <code>/finances/create</code>  </p>
+<p>4. Run <code>php artisan test</code>  </p>
+<br>
+<hr>
+<br>
+<h2>13. Known limitations / follow-ups</h2>
+<br>
+<p>1. <strong>Finance module is scaffold only</strong> — no real CRUD/business logic.  </p>
+<p>2. <strong>Laravel Sanctum is not installed</strong> — do not use <code>auth:sanctum</code> until Sanctum is added and configured. Finance API uses <code>auth:web</code>.  </p>
+<p>3. <strong><code>package.json</code> includes React/Vite</strong> — admin app itself is Blade-first; treat React as optional / future unless you find active entrypoints in use.  </p>
+<p>4. Main app <code>bootstrap/app.php</code> registers <strong>web</strong> routes; Finance API is loaded by the <strong>module</strong> <code>RouteServiceProvider</code>.  </p>
+<p>5. Some older role permission names exist (<code>view roles</code> vs <code>role_view</code>) — both appear in config/seeder; keep them in sync when cleaning up.  </p>
+<p>6. Large shared JS file (<code>public/js/script.js</code>) — prefer small, careful edits; regression-test maintenance month validation and role settings after changes.  </p>
+<br>
+<hr>
+<br>
+<h2>14. Git notes</h2>
+<br>
+<ul>
+<li>Working branch for handover: <strong><code>main</code></strong>  </li>
+<li>Recent related work included PR merge for modules practise (<code>48-modules-practise</code> → main).  </li>
+<li>Prefer feature branches + PR into <code>main</code>.  </li>
+<li>Do not force-push <code>main</code>.  </li>
+</ul>
+<br>
+<hr>
+<br>
+<h2>15. Package reference</h2>
+<br>
+<table>
+<tr>
+<th>Package</th>
+<th>Use</th>
+</tr>
+<tr>
+<td><code>laravel/framework</code> ^13</td>
+<td>App framework</td>
+</tr>
+<tr>
+<td><code>spatie/laravel-permission</code></td>
+<td>Roles &amp; permissions</td>
+</tr>
+<tr>
+<td><code>nwidart/laravel-modules</code></td>
+<td>Modular Finance (and future modules)</td>
+</tr>
+<tr>
+<td><code>yajra/laravel-datatables</code></td>
+<td>Server-side tables</td>
+</tr>
+<tr>
+<td><code>maatwebsite/excel</code></td>
+<td>Import/export</td>
+</tr>
+<tr>
+<td><code>barryvdh/laravel-dompdf</code></td>
+<td>Invoice / PDF</td>
+</tr>
+<tr>
+<td><code>ifsnop/mysqldump-php</code></td>
+<td>DB backup helper</td>
+</tr>
+<tr>
+<td><code>barryvdh/laravel-debugbar</code></td>
+<td>Local debugging</td>
+</tr>
+</table>
+<br>
+<hr>
+<br>
+<h2>16. Handover checklist for the next developer</h2>
+<br>
+<ul>
+<li>☐ Clone / pull <code>main</code>, copy <code>.env</code>, set DB, <code>composer install</code>  </li>
+<li>☐ <code>php artisan migrate</code> + (optional) <code>db:seed</code> on a <strong>dev</strong> database  </li>
+<li>☐ Login as <code>admin@gmail.com</code> / <code>123456</code>  </li>
+<li>☐ Walk sidebar modules once  </li>
+<li>☐ Read <code>routes/web.php</code> + <code>config/permissions.php</code>  </li>
+<li>☐ Skim <code>public/js/script.js</code> (maintenance + roles sections)  </li>
+<li>☐ Decide fate of <strong>Finance</strong> module (build vs disable)  </li>
+<li>☐ Confirm mail, queue, and backup paths for the target environment  </li>
+<li>☐ Ask for production <code>.env</code>, server access, and DB dump from ops (not stored in this repo)  </li>
+</ul>
+<br>
+<hr>
+<br>
+<h2>17. Contact / ownership</h2>
+<br>
+<p>Handed over for continued development and maintenance.  </p>
+<br>
+<p>If something in this doc disagrees with the code, <strong>trust the code</strong> and update this file.</p>
+<br>
+<p><strong>Primary references while coding:</strong></p>
+<br>
+<p>1. <code>routes/web.php</code>  </p>
+<p>2. <code>config/permissions.php</code>  </p>
+<p>3. Feature controller under <code>app/Http/Controllers/</code>  </p>
+<p>4. Matching views under <code>resources/views/</code>  </p>
+<p>5. Shared behaviour in <code>public/js/script.js</code>  </p>
+<br>
+<hr>
+<br>
+<p>*End of developer handover document.*</p>
+<br>
+</body>
+</html>
