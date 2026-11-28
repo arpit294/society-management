@@ -1951,11 +1951,24 @@ $(document).ready(function () {
                                 instance,
                             ) {
                                 $("#start_date").val(dateStr);
+                                const isValid =
+                                    typeof window.validatePaymentMonthSelection !==
+                                    "function" ||
+                                    window.validatePaymentMonthSelection(
+                                        "start_date",
+                                    );
                                 if (
+                                    isValid &&
                                     typeof window.calculatePaymentTotals ===
-                                    "function"
-                                )
+                                        "function"
+                                ) {
                                     window.calculatePaymentTotals();
+                                } else if (
+                                    typeof window.resetPaymentTotals ===
+                                    "function"
+                                ) {
+                                    window.resetPaymentTotals();
+                                }
                             },
                         });
                     }
@@ -1974,11 +1987,24 @@ $(document).ready(function () {
                                 instance,
                             ) {
                                 $("#end_date").val(dateStr);
+                                const isValid =
+                                    typeof window.validatePaymentMonthSelection !==
+                                    "function" ||
+                                    window.validatePaymentMonthSelection(
+                                        "end_date",
+                                    );
                                 if (
+                                    isValid &&
                                     typeof window.calculatePaymentTotals ===
-                                    "function"
-                                )
+                                        "function"
+                                ) {
                                     window.calculatePaymentTotals();
+                                } else if (
+                                    typeof window.resetPaymentTotals ===
+                                    "function"
+                                ) {
+                                    window.resetPaymentTotals();
+                                }
                             },
                         });
                     }
@@ -2150,6 +2176,116 @@ $(document).ready(function () {
     $(document).on("change", "#payment_method", toggleUpiDetails);
 
     /**
+     * Format YYYY-MM as "Month YYYY" for user-facing messages.
+     */
+    window.formatYearMonthLabel = function (yearMonth) {
+        if (!yearMonth || typeof yearMonth !== "string") return yearMonth;
+        const parts = yearMonth.split("-");
+        if (parts.length < 2) return yearMonth;
+        const monthNames = [
+            "January",
+            "February",
+            "March",
+            "April",
+            "May",
+            "June",
+            "July",
+            "August",
+            "September",
+            "October",
+            "November",
+            "December",
+        ];
+        const monthIndex = parseInt(parts[1], 10) - 1;
+        return `${monthNames[monthIndex] || parts[1]} ${parts[0]}`;
+    };
+
+    /**
+     * Show / hide inline month selection error and optional toast.
+     */
+    window.showPaymentMonthError = function (message, showToast = true) {
+        const $error = $("#month-selection-error");
+        if (!$error.length) return;
+
+        if (message) {
+            $error.removeClass("d-none").text(message);
+            $("#start_date, #end_date").addClass("is-invalid");
+            if (showToast && typeof toastr !== "undefined") {
+                toastr.error(message);
+            }
+        } else {
+            $error.addClass("d-none").text("");
+            $("#start_date, #end_date").removeClass("is-invalid");
+        }
+    };
+
+    /**
+     * Validate selected start/end months immediately on selection.
+     * Blocks already-paid months and end-before-start ranges.
+     */
+    window.validatePaymentMonthSelection = function (changedField) {
+        const startDateVal = $("#start_date").val();
+        const endDateVal = $("#end_date").val();
+        const resId = $("#resident_id").val();
+        const nextBilled =
+            resId && window.nextBilledDates
+                ? window.nextBilledDates[resId]
+                : null;
+        const notify = Boolean(changedField);
+
+        if (!startDateVal && !endDateVal) {
+            window.showPaymentMonthError("");
+            return true;
+        }
+
+        // End month cannot be before start month
+        if (startDateVal && endDateVal && endDateVal < startDateVal) {
+            const message = `End month (${window.formatYearMonthLabel(endDateVal)}) cannot be before start month (${window.formatYearMonthLabel(startDateVal)}).`;
+            window.showPaymentMonthError(message, notify);
+            return false;
+        }
+
+        // Any selected month before next unpaid month is already paid
+        if (nextBilled) {
+            const paidThroughLabel = window.formatYearMonthLabel(
+                (() => {
+                    const [y, m] = nextBilled.split("-").map(Number);
+                    const d = new Date(y, m - 2, 1); // month before next billed
+                    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+                })(),
+            );
+
+            if (startDateVal && startDateVal < nextBilled) {
+                const message = `Maintenance for ${window.formatYearMonthLabel(startDateVal)} is already paid (paid till ${paidThroughLabel}). Please select from ${window.formatYearMonthLabel(nextBilled)} onwards.`;
+                window.showPaymentMonthError(message, notify);
+                return false;
+            }
+
+            if (endDateVal && endDateVal < nextBilled) {
+                const message = `Maintenance for ${window.formatYearMonthLabel(endDateVal)} is already paid (paid till ${paidThroughLabel}). Please select from ${window.formatYearMonthLabel(nextBilled)} onwards.`;
+                window.showPaymentMonthError(message, notify);
+                return false;
+            }
+        }
+
+        window.showPaymentMonthError("");
+        return true;
+    };
+
+    /**
+     * Reset calculated payment totals without clearing month-selection errors.
+     */
+    window.resetPaymentTotals = function () {
+        $("#calculated_duration").text("0 Month(s)");
+        $("#hidden_months").val(0);
+        $("#subtotal").val((0).toFixed(2));
+        $("#penalty_amount").val((0).toFixed(2));
+        $("#discount_applied").val((0).toFixed(2));
+        $("#total_amount").val((0).toFixed(2));
+        $("#submit-btn").prop("disabled", true);
+    };
+
+    /**
      * Core frontend engine to calculate dynamically the total maintenance bill.
      * Evaluates the selected date range, fetches the resident's specific fee,
      * and calculates month-by-month penalties or discounts based on global settings.
@@ -2161,6 +2297,15 @@ $(document).ready(function () {
         const endDateVal = $("#end_date").val();
 
         let months = 0;
+
+        // Stop calculation when month selection is invalid (already paid / bad range)
+        if (
+            typeof window.validatePaymentMonthSelection === "function" &&
+            !window.validatePaymentMonthSelection()
+        ) {
+            window.resetPaymentTotals();
+            return;
+        }
 
         if (startDateVal && endDateVal) {
             // startDateVal is "YYYY-MM"
@@ -2345,12 +2490,8 @@ $(document).ready(function () {
         }
     };
 
-    // Bind payment calculation to date changes
-    $(document).on(
-        "change",
-        "#start_date, #end_date",
-        window.calculatePaymentTotals,
-    );
+    // Date changes are handled by flatpickr onChange (validate + calculate).
+    // Native change is intentionally not bound to avoid duplicate toasts.
 
     // Update fee and recalculate when resident changes
     $(document).on("change", "#resident_id", function () {
@@ -2378,19 +2519,22 @@ $(document).ready(function () {
             const nextBilledDatesStr = $('#prepayment-form').attr('data-next-billed');
             if (nextBilledDatesStr) {
                 try {
-                    const nextBilledDates = JSON.parse(nextBilledDatesStr);
+                    window.nextBilledDates = JSON.parse(nextBilledDatesStr);
                     const startDateEl = document.querySelector("#start_date");
+                    const endDateEl = document.querySelector("#end_date");
                     if (startDateEl && startDateEl._flatpickr) {
                         const fp = startDateEl._flatpickr;
-                        if (nextBilledDates[resId]) {
-                            fp.setDate(nextBilledDates[resId]);
-                            const parts = nextBilledDates[resId].split("-");
+                        const minMonth = window.nextBilledDates[resId] || null;
+                        if (minMonth) {
+                            fp.setDate(minMonth);
+                            const parts = minMonth.split("-");
                             $("#hidden_start_month").val(
                                 flatpickr.l10ns.default.months.longhand[parseInt(parts[1]) - 1]
                             );
                             $("#hidden_start_year").val(parts[0]);
                             $("#start_date").css('pointer-events', 'none').css('background-color', '#e9ecef').prop('readonly', true);
                             fp.set('clickOpens', false);
+                            fp.set('minDate', minMonth);
                         } else {
                             // If no past bills, default to current month
                             const now = new Date();
@@ -2402,8 +2546,23 @@ $(document).ready(function () {
                             $("#hidden_start_year").val(now.getFullYear());
                             $("#start_date").css('pointer-events', 'none').css('background-color', '#e9ecef').prop('readonly', true);
                             fp.set('clickOpens', false);
+                            fp.set('minDate', currentMonth);
+                        }
+
+                        // End month cannot start before next unpaid / selected start month
+                        if (endDateEl && endDateEl._flatpickr) {
+                            const endFp = endDateEl._flatpickr;
+                            const endMin = $("#start_date").val() || minMonth;
+                            endFp.set('minDate', endMin);
+                            if (endFp.selectedDates.length) {
+                                const selectedEnd = endFp.formatDate(endFp.selectedDates[0], 'Y-m');
+                                if (endMin && selectedEnd < endMin) {
+                                    endFp.clear();
+                                }
+                            }
                         }
                     }
+                    window.showPaymentMonthError("");
                 } catch (e) {
                     console.error("Error parsing nextBilledDates:", e);
                 }
@@ -2419,6 +2578,12 @@ $(document).ready(function () {
                 $("#hidden_start_year").val("");
                 $("#start_date").css('pointer-events', 'auto').css('background-color', '');
             }
+            const endDateEl = document.querySelector("#end_date");
+            if (endDateEl && endDateEl._flatpickr) {
+                endDateEl._flatpickr.clear();
+                endDateEl._flatpickr.set('minDate', null);
+            }
+            window.showPaymentMonthError("");
         }
         window.calculatePaymentTotals();
     });
@@ -2749,6 +2914,7 @@ $(document).ajaxComplete(function (event, xhr, settings) {
         window.residentDetails = JSON.parse(form.dataset.details || "{}");
         window.discountSettings = JSON.parse(form.dataset.discount || "{}");
         window.penaltySettings = JSON.parse(form.dataset.penalty || "{}");
+        window.nextBilledDates = JSON.parse(form.dataset.nextBilled || "{}");
     }
 });
 

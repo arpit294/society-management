@@ -30,7 +30,10 @@
         "psr-4": {
             "App\\": "app/",
             "Database\\Factories\\": "database/factories/",
-            "Database\\Seeders\\": "database/seeders/", "Modules\\\": "Modules/"
+            "Database\\Seeders\\": "database/seeders/",
+            "Modules\\Finance\\": "Modules/Finance/app/",
+            "Modules\\Finance\\Database\\Factories\\": "Modules/Finance/database/factories/",
+            "Modules\\Finance\\Database\\Seeders\\": "Modules/Finance/database/seeders/"
         }
     },
     "autoload-dev": {
